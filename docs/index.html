@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0E1116">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>CRUZE · HUD</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<style>
+  :root {
+    --bg: #0E1116; --card: #161B22; --card2: #1C232D; --border: #26303F;
+    --accent: #FFA500; --ok: #4ADE80; --warn: #FBBF24; --bad: #F87171;
+    --text: #F0F4F8; --muted: #8B97A8;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); padding-bottom: 82px; }
+  header { position: sticky; top: 0; z-index: 20; background: rgba(14,17,22,.92); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; }
+  .brand { font-weight: 800; letter-spacing: .12em; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+  .brand span { color: var(--accent); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); display: inline-block; }
+  .dot.ok { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  .dot.off { background: var(--warn); }
+  .hdr-btns { display: flex; gap: 8px; }
+  button { background: var(--card2); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; font-size: 13px; font-weight: 600; cursor: pointer; }
+  button.primary { background: var(--accent); color: #0B0E12; border-color: var(--accent); }
+  button.ghost { background: transparent; }
+  button:disabled { opacity: .5; }
+  main { max-width: 720px; margin: 0 auto; padding: 14px; }
+  .tab { display: none; }
+  .tab.active { display: block; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 14px; margin-bottom: 12px; }
+  .card h3 { margin: 0 0 10px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--accent); display: flex; justify-content: space-between; align-items: center; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .kpi { background: var(--card2); border-radius: 12px; padding: 10px; text-align: center; }
+  .kpi .val { font-size: 20px; font-weight: 800; }
+  .kpi .lbl { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .odo-big { font-size: 30px; font-weight: 800; letter-spacing: .04em; }
+  .muted { color: var(--muted); font-size: 12px; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row.between { justify-content: space-between; }
+  input, textarea, select { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 14px; font-family: inherit; }
+  .item { background: var(--card2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 8px; }
+  .item.lvl2 { border-color: rgba(248,113,113,.55); }
+  .item.lvl1 { border-color: rgba(251,191,36,.5); }
+  .bar { height: 6px; background: #0B0E12; border-radius: 4px; overflow: hidden; margin: 8px 0 6px; }
+  .bar > i { display: block; height: 100%; background: var(--ok); }
+  .lvl1 .bar > i { background: var(--warn); }
+  .lvl2 .bar > i { background: var(--bad); }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: rgba(255,165,0,.15); color: var(--accent); }
+  .note-box { margin-top: 6px; padding: 6px 8px; background: rgba(0,0,0,.28); border-radius: 8px; font-size: 12px; color: #CBD5E1; display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+  nav { position: fixed; bottom: 0; left: 0; right: 0; z-index: 20; background: rgba(14,17,22,.96); backdrop-filter: blur(12px); border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); }
+  nav button { background: transparent; border: none; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; padding: 6px 4px; border-radius: 10px; }
+  nav button.active { color: var(--accent); background: rgba(255,165,0,.1); }
+  nav svg { width: 20px; height: 20px; fill: currentColor; }
+  pre.log { background: #090C10; border: 1px solid var(--border); border-radius: 10px; padding: 10px; font-size: 11px; max-height: 360px; overflow: auto; white-space: pre-wrap; word-break: break-word; color: #A5F3FC; }
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.72); z-index: 50; display: none; align-items: center; justify-content: center; padding: 16px; }
+  .modal-bg.open { display: flex; }
+  .modal { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px; width: 100%; max-width: 440px; }
+  .toast { position: fixed; bottom: 84px; left: 50%; transform: translateX(-50%); background: #1F2937; color: #fff; border: 1px solid var(--accent); padding: 10px 16px; border-radius: 12px; font-size: 13px; z-index: 60; display: none; max-width: 90vw; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><i id="dot" class="dot"></i>CRUZE <span>· HUD</span></div>
+  <div class="hdr-btns">
+    <button id="btnSync" onclick="pullData()">↻ Обновить</button>
+    <button onclick="openConfig()">⚙</button>
+  </div>
+</header>
+
+<main>
+  <!-- 1. МАШИНА -->
+  <section id="tab-car" class="tab active">
+    <div class="card">
+      <h3><span>Одометр и статус</span><span id="lastSeen" class="muted">—</span></h3>
+      <div class="row between">
+        <div>
+          <div id="odoVal" class="odo-big">— км</div>
+          <div id="odoMeta" class="muted">Нет снимка</div>
+        </div>
+        <button onclick="promptOdo()">Изменить</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3><span>Телеметрия</span><span id="wxBadge" class="muted">—</span></h3>
+      <div class="grid3">
+        <div class="kpi"><div id="kVolt" class="val">—</div><div class="lbl">АКБ</div></div>
+        <div class="kpi"><div id="kEng" class="val">—</div><div class="lbl">Двигатель</div></div>
+        <div class="kpi"><div id="kCab" class="val">—</div><div class="lbl">Салон</div></div>
+      </div>
+      <div id="voltChart" style="margin-top:10px"></div>
+    </div>
+
+    <div class="card">
+      <h3><span>Последняя поездка</span><span id="tripCount" class="muted"></span></h3>
+      <div id="lastTrip" class="muted">Нет данных</div>
+    </div>
+
+    <div class="card">
+      <h3><span>Напоминание в утреннее приветствие</span></h3>
+      <div class="row">
+        <input id="remText" placeholder="Например: купить омывайку -30°C">
+        <button class="primary" onclick="sendReminder()">Отправить</button>
+      </div>
+      <div id="remList" style="margin-top:8px"></div>
+    </div>
+
+    <div class="card" id="inboxCard" style="display:none">
+      <h3><span>Очередь для магнитолы</span><span id="inboxCnt" class="pill">0</span></h3>
+      <div id="inboxList" class="muted"></div>
+    </div>
+  </section>
+
+  <!-- 2. КНИЖКА (CARLOG) -->
+  <section id="tab-log" class="tab">
+    <div class="card">
+      <div class="row">
+        <input id="logSearch" placeholder="Поиск по названию, заметке, артикулу…" oninput="renderCarLog()">
+        <button class="primary" onclick="openNewItem()">+ Запись</button>
+      </div>
+    </div>
+    <div id="carlogList"></div>
+  </section>
+
+  <!-- 3. СИСТЕМА -->
+  <section id="tab-sys" class="tab">
+    <div class="card">
+      <h3><span>Сборка и бэкап</span></h3>
+      <div id="sysInfo" class="muted" style="margin-bottom:10px">—</div>
+      <div class="row" style="flex-wrap:wrap">
+        <button onclick="downloadBackup()">⬇ Скачать бэкап настроек (JSON)</button>
+        <button onclick="requestLog()">📡 Запросить свежий Teyes Log</button>
+        <button onclick="loadLog()">📄 Загрузить лог</button>
+      </div>
+    </div>
+    <div class="card">
+      <h3><span>Teyes Log</span></h3>
+      <pre id="logView" class="log">Нажмите «Загрузить лог» или «Запросить свежий Teyes Log».</pre>
+    </div>
+  </section>
+
+  <!-- 4. НАВИГАЦИЯ -->
+  <section id="tab-nav" class="tab">
+    <div class="card">
+      <h3><span>Сохранённые точки 2ГИС (для голоса)</span></h3>
+      <div class="row" style="margin-bottom:8px">
+        <input id="ptName" placeholder="Название (Дом, Гараж, Работа)">
+        <input id="ptQuery" placeholder="Адрес или координаты">
+        <button class="primary" onclick="addNavPoint()">+</button>
+      </div>
+      <div id="navPointsList"></div>
+    </div>
+    <div class="card">
+      <h3><span>Личный слой камер SpeedCam</span></h3>
+      <div class="muted" id="camSummary">Синхронизируется с магнитолой через очередь.</div>
+    </div>
+  </section>
+</main>
+
+<nav>
+  <button class="active" onclick="switchTab('car', this)">
+    <svg viewBox="0 0 24 24"><path d="M18.9 6c-.2-.6-.8-1-1.4-1h-11c-.7 0-1.2.4-1.4 1L3 12v8c0 .6.4 1 1 1h1c.6 0 1-.4 1-1v-1h12v1c0 .6.4 1 1 1h1c.6 0 1-.4 1-1v-8l-2.1-6zM6.5 16c-.8 0-1.5-.7-1.5-1.5S5.7 13 6.5 13s1.5.7 1.5 1.5S7.3 16 6.5 16zm11 0c-.8 0-1.5-.7-1.5-1.5s.7-1.5 1.5-1.5 1.5.7 1.5 1.5-.7 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z"/></svg>
+    Машина
+  </button>
+  <button onclick="switchTab('log', this)">
+    <svg viewBox="0 0 24 24"><path d="M18 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 4h5v8l-2.5-1.5L6 12V4z"/></svg>
+    Книжка
+  </button>
+  <button onclick="switchTab('sys', this)">
+    <svg viewBox="0 0 24 24"><path d="M19.1 12.9c.1-.3.1-.6.1-.9s0-.6-.1-.9l2.1-1.6c.2-.1.2-.4.1-.6l-2-3.5c-.1-.2-.4-.3-.6-.2l-2.5 1c-.5-.4-1.1-.7-1.7-1l-.4-2.6c0-.2-.2-.4-.5-.4h-4c-.2 0-.4.2-.5.4l-.4 2.6c-.6.3-1.2.6-1.7 1l-2.5-1c-.2-.1-.5 0-.6.2l-2 3.5c-.1.2-.1.5.1.6l2.1 1.6c-.1.3-.1.6-.1.9s0 .6.1.9l-2.1 1.6c-.2.1-.2.4-.1.6l2 3.5c.1.2.4.3.6.2l2.5-1c.5.4 1.1.7 1.7 1l.4 2.6c0 .2.2.4.5.4h4c.2 0 .4-.2.5-.4l.4-2.6c.6-.3 1.2-.6 1.7-1l2.5 1c.2.1.5 0 .6-.2l2-3.5c.1-.2.1-.5-.1-.6l-2.1-1.6zM12 15.6c-2 0-3.6-1.6-3.6-3.6s1.6-3.6 3.6-3.6 3.6 1.6 3.6 3.6-1.6 3.6-3.6 3.6z"/></svg>
+    Система
+  </button>
+  <button onclick="switchTab('nav', this)">
+    <svg viewBox="0 0 24 24"><path d="M12 2C8.1 2 5 5.1 5 9c0 5.2 7 13 7 13s7-7.8 7-13c0-3.9-3.1-7-7-7zm0 9.5c-1.4 0-2.5-1.1-2.5-2.5S10.6 6.5 12 6.5s2.5 1.1 2.5 2.5-1.1 2.5-2.5 2.5z"/></svg>
+    Навигация
+  </button>
+</nav>
+
+<!-- Модалка настроек подключения -->
+<div id="cfgModal" class="modal-bg">
+  <div class="modal">
+    <h3 style="margin:0 0 12px;color:var(--accent)">Подключение к Supabase</h3>
+    <div class="muted" style="margin-bottom:4px">URL функции teyes-sync</div>
+    <input id="cfgUrl" placeholder="https://xxxx.supabase.co/functions/v1/teyes-sync" style="margin-bottom:10px">
+    <div class="muted" style="margin-bottom:4px">Секретный токен (TEYES_SYNC_TOKEN)</div>
+    <input id="cfgToken" type="password" placeholder="Ваш секретный токен" style="margin-bottom:14px">
+    <div class="row between">
+      <button onclick="closeConfig()">Отмена</button>
+      <button class="primary" onclick="saveConfig()">Сохранить и обновить</button>
+    </div>
+  </div>
+</div>
+
+<!-- Модалка новой записи CarLog -->
+<div id="itemModal" class="modal-bg">
+  <div class="modal">
+    <h3 style="margin:0 0 12px;color:var(--accent)">Новая запись в книжку</h3>
+    <input id="itName" placeholder="Название (например: Замена масла)" style="margin-bottom:8px">
+    <div class="grid2" style="margin-bottom:8px">
+      <input id="itKm" type="number" placeholder="Интервал, км">
+      <input id="itMon" type="number" placeholder="Интервал, мес.">
+    </div>
+    <textarea id="itNote" rows="2" placeholder="Заметка / артикулы запчастей" style="margin-bottom:12px"></textarea>
+    <div class="row between">
+      <button onclick="closeNewItem()">Отмена</button>
+      <button class="primary" onclick="submitNewItem()">Добавить в очередь</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+const LS_CFG = 'cruze_hud_cfg';
+const LS_DATA = 'cruze_hud_data';
+let state = { snapshot: null, inbox: [] };
+
+function cfg() {
+  try { return JSON.parse(localStorage.getItem(LS_CFG) || '{}'); } catch { return {}; }
+}
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.style.display = 'block';
+  clearTimeout(toast._t); toast._t = setTimeout(() => el.style.display = 'none', 3200);
+}
+function switchTab(id, btn) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+function openConfig() {
+  const c = cfg();
+  document.getElementById('cfgUrl').value = c.url || '';
+  document.getElementById('cfgToken').value = c.token || '';
+  document.getElementById('cfgModal').classList.add('open');
+}
+function closeConfig() { document.getElementById('cfgModal').classList.remove('open'); }
+function saveConfig() {
+  const url = document.getElementById('cfgUrl').value.trim().replace(/\/+$/, '');
+  const token = document.getElementById('cfgToken').value.trim();
+  localStorage.setItem(LS_CFG, JSON.stringify({ url, token }));
+  closeConfig();
+  pullData();
+}
+function openNewItem() { document.getElementById('itemModal').classList.add('open'); }
+function closeNewItem() { document.getElementById('itemModal').classList.remove('open'); }
+
+async function api(action, method = 'GET', body = null, extra = '') {
+  const c = cfg();
+  if (!c.url || !c.token) { openConfig(); throw new Error('Не заданы URL и токен'); }
+  const opts = { method, headers: { 'x-teyes-token': c.token } };
+  if (body) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
+  const res = await fetch(`${c.url}?action=${action}${extra}`, opts);
+  const data = await res.json();
+  if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+async function pullData() {
+  const btn = document.getElementById('btnSync');
+  btn.disabled = true;
+  try {
+    const data = await api('pull');
+    state = { snapshot: data.snapshot, inbox: data.inbox || [] };
+    localStorage.setItem(LS_DATA, JSON.stringify(state));
+    document.getElementById('dot').className = 'dot ok';
+    render();
+    toast('Данные обновлены');
+  } catch (e) {
+    document.getElementById('dot').className = 'dot off';
+    toast('Офлайн / ошибка: ' + e.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function enqueue(type, payload, okMsg) {
+  try {
+    await api('enqueue', 'POST', { type, payload });
+    toast(okMsg || 'Отправлено в очередь магнитоле');
+    pullData();
+  } catch (e) { toast('Ошибка: ' + e.message); }
+}
+
+function fmtNum(n) { return Number(n).toLocaleString('ru-RU'); }
+function fmtDate(ms) {
+  if (!ms) return '—';
+  return new Date(ms).toLocaleString('ru-RU', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' });
+}
+
+function render() {
+  const snap = state.snapshot;
+  const pl = snap?.payload || {};
+  const cl = pl.carlog || {};
+  const car = pl.car || {};
+
+  document.getElementById('lastSeen').textContent = snap?.updated_at ? 'Снимок: ' + fmtDate(snap.updated_at) : 'Нет снимка';
+
+  // Одометр
+  const odo = cl.odo || {};
+  document.getElementById('odoVal').textContent = odo.known ? `${fmtNum(odo.km)} км` : '— км';
+  document.getElementById('odoMeta').textContent = odo.known ? `Источник: ${odo.baseSrc || '—'} · GPS +${odo.gpsKm || 0} км` : 'Пробег не задан';
+
+  // Телеметрия
+  const sl = car.starline || {};
+  const volt = sl.battery ?? car.voltIpc;
+  document.getElementById('kVolt').textContent = volt != null ? `${Number(volt).toFixed(1)} В` : '—';
+  document.getElementById('kEng').textContent = sl.etemp != null ? `${sl.etemp}°` : '—';
+  document.getElementById('kCab').textContent = sl.ctemp != null ? `${sl.ctemp}°` : '—';
+  document.getElementById('wxBadge').textContent = car.weather ? `${Math.round(car.weather.temp)}° · ${car.weather.text}` : '—';
+  renderVoltChart(car.voltHistory || []);
+
+  // Поездка
+  const trips = cl.trips || [];
+  document.getElementById('tripCount').textContent = cl.tripCount ? `всего: ${cl.tripCount}` : '';
+  if (trips.length > 0) {
+    const t = trips[0];
+    const mins = t.drive != null ? Math.max(1, Math.round(t.drive / 60000)) : (t.min ?? '—');
+    document.getElementById('lastTrip').innerHTML =
+      `<b>${t.km ?? '—'} км</b> · ${mins} мин · ср. ${t.avg ?? '—'} км/ч · лайков: ${t.likes ?? 0}`;
+  }
+
+  // Дневник напоминаний (активные + история выполненных)
+  const rems = pl.reminders || [];
+  const activeR = rems.filter(r => !r.doneAt || r.doneAt <= 0);
+  const doneR = rems.filter(r => r.doneAt && r.doneAt > 0);
+  let remHtml = activeR.length
+    ? activeR.map(r => `<div class="note-box"><div><div>📌 <b>${esc(r.text)}</b></div><div class="muted">Создано: ${fmtDate(r.createdAt)}</div></div><button class="primary" onclick="markRemDone('${esc(r.id)}','${esc(r.text)}')">✓ Готово</button></div>`).join('')
+    : '<div class="muted">Активных напоминаний нет</div>';
+  if (doneR.length) {
+    remHtml += `<details style="margin-top:8px"><summary class="muted" style="cursor:pointer">История выполненных (${doneR.length})</summary>` +
+      doneR.slice(0, 20).map(r => `<div class="note-box" style="opacity:.65"><div><span style="text-decoration:line-through">✓ ${esc(r.text)}</span><div class="muted">${fmtDate(r.createdAt)} → ${fmtDate(r.doneAt)}</div></div></div>`).join('') +
+      '</details>';
+  }
+  document.getElementById('remList').innerHTML = remHtml;
+
+  // Очередь
+  const ib = state.inbox || [];
+  document.getElementById('inboxCard').style.display = ib.length ? 'block' : 'none';
+  document.getElementById('inboxCnt').textContent = ib.length;
+  document.getElementById('inboxList').innerHTML = ib.map(x => `• ${x.type} (${fmtDate(x.created_at)})`).join('<br>');
+
+  // Система
+  document.getElementById('sysInfo').textContent = snap
+    ? `Сборка лаунчера: #${snap.app_version || pl.appVersion || '?'} (${pl.appName || ''}) · Обновлено: ${fmtDate(snap.updated_at)}`
+    : 'Снимок ещё не поступал';
+
+  renderCarLog();
+  renderNav(pl.nav || {});
+}
+
+function renderVoltChart(hist) {
+  const box = document.getElementById('voltChart');
+  if (!hist || hist.length < 2) { box.innerHTML = ''; return; }
+  const W = 320, H = 56, minV = 11.2, maxV = 14.8;
+  const pts = hist.map((p, i) => {
+    const x = (i / (hist.length - 1)) * (W - 12) + 6;
+    const y = H - 6 - ((Math.max(minV, Math.min(maxV, p.v)) - minV) / (maxV - minV)) * (H - 12);
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  }).join(' ');
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:56px;background:#0B0E12;border-radius:10px">
+    <polyline fill="none" stroke="#FFA500" stroke-width="2" points="${pts}"/>
+  </svg>`;
+}
+
+function renderCarLog() {
+  const q = (document.getElementById('logSearch').value || '').trim().toLowerCase();
+  const items = state.snapshot?.payload?.carlog?.items || [];
+  const filtered = items.filter(x => !q || (x.name + ' ' + (x.note || '')).toLowerCase().includes(q));
+  const box = document.getElementById('carlogList');
+  if (!filtered.length) { box.innerHTML = '<div class="card muted">Записей не найдено</div>'; return; }
+  box.innerHTML = filtered.map(x => {
+    const pct = Math.min(100, Math.max(0, Math.round((x.progress || 0) * 100)));
+    return `<div class="item lvl${x.level ?? 0}">
+      <div class="row between">
+        <div><b>${esc(x.icon || '🔧')} ${esc(x.name)}</b></div>
+        <button onclick="markDone('${esc(x.id)}', '${esc(x.name)}')">✓ Сделано</button>
+      </div>
+      <div class="bar"><i style="width:${pct}%"></i></div>
+      <div class="row between muted"><span>${esc(x.text || '')}</span><span>${esc(x.lastText || '')}</span></div>
+      ${x.note ? `<div class="note-box"><span>${esc(x.note)}</span><button class="ghost" onclick="copyTxt('${esc(x.note)}')">📋</button></div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+function renderNav(nav) {
+  const pts = nav.points || [];
+  const box = document.getElementById('navPointsList');
+  box.innerHTML = pts.length
+    ? pts.map((p, i) => `<div class="note-box"><span><b>${esc(p.name)}</b> · ${esc(p.query)}</span><button class="ghost" onclick="delNavPoint(${i})">✕</button></div>`).join('')
+    : '<div class="muted">Точек пока нет</div>';
+  const cams = nav.cameras || [];
+  document.getElementById('camSummary').textContent = `Личных камер в слое: ${cams.length}`;
+}
+
+function promptOdo() {
+  const cur = state.snapshot?.payload?.carlog?.odo?.km || '';
+  const v = prompt('Новое показание одометра (км):', cur);
+  if (!v) return;
+  const km = parseInt(v.replace(/\s+/g, ''), 10);
+  if (!km || km <= 0) return toast('Некорректный пробег');
+  enqueue('carlog_odo', { km }, `Пробег ${fmtNum(km)} км поставлен в очередь`);
+}
+
+function markDone(id, name) {
+  const note = prompt(`Отметить «${name}» выполненным.\nКомментарий / артикул (необязательно):`, '');
+  if (note === null) return;
+  enqueue('carlog_done', { id, km: -2, cost: 0, note }, `«${name}» отмечено выполненным`);
+}
+
+function submitNewItem() {
+  const name = document.getElementById('itName').value.trim();
+  if (!name) return toast('Введите название');
+  const intKm = parseInt(document.getElementById('itKm').value || '0', 10) || 0;
+  const intMonths = parseInt(document.getElementById('itMon').value || '0', 10) || 0;
+  const note = document.getElementById('itNote').value.trim();
+  closeNewItem();
+  enqueue('carlog_save', { name, intKm, intMonths, note, icon: '🔧' }, 'Запись добавлена в очередь');
+}
+
+function sendReminder() {
+  const el = document.getElementById('remText');
+  const text = el.value.trim();
+  if (!text) return;
+  el.value = '';
+  enqueue('greet_note', { text, once: false }, 'Напоминание отправлено в дневник');
+}
+function markRemDone(id, text) {
+  enqueue('rem_done', { id }, `✓ «${text}» отмечено выполненным`);
+}
+
+function addNavPoint() {
+  const name = document.getElementById('ptName').value.trim();
+  const query = document.getElementById('ptQuery').value.trim();
+  if (!name || !query) return toast('Заполните название и адрес');
+  const nav = JSON.parse(JSON.stringify(state.snapshot?.payload?.nav || { points: [], cameras: [] }));
+  nav.points = nav.points || [];
+  nav.points.push({ name, query });
+  document.getElementById('ptName').value = '';
+  document.getElementById('ptQuery').value = '';
+  enqueue('nav_points', nav, 'Точка 2ГИС отправлена в очередь');
+}
+
+function delNavPoint(idx) {
+  const nav = JSON.parse(JSON.stringify(state.snapshot?.payload?.nav || { points: [], cameras: [] }));
+  (nav.points || []).splice(idx, 1);
+  enqueue('nav_points', nav, 'Список точек обновлён');
+}
+
+async function downloadBackup() {
+  try {
+    const data = await api('pull', 'GET', null, '&with_backup=1');
+    const b = data.snapshot?.settings_backup;
+    if (!b) return toast('Бэкап ещё не выгружен магнитолой');
+    const blob = new Blob([JSON.stringify(b, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `teyes_backup_v${data.snapshot.app_version || 0}.json`;
+    a.click();
+  } catch (e) { toast('Ошибка: ' + e.message); }
+}
+
+function requestLog() { enqueue('upload_log', {}, 'Запрос свежего лога отправлен магнитоле'); }
+
+async function loadLog() {
+  try {
+    const data = await api('pull', 'GET', null, '&with_log=1');
+    document.getElementById('logView').textContent = data.snapshot?.debug_log || 'Лог в облаке пока пуст — нажмите «Запросить свежий Teyes Log».';
+  } catch (e) { toast('Ошибка: ' + e.message); }
+}
+
+function copyTxt(t) { navigator.clipboard?.writeText(t); toast('Скопировано'); }
+function esc(s) { return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+// Инициализация
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+try {
+  const cached = JSON.parse(localStorage.getItem(LS_DATA) || 'null');
+  if (cached) { state = cached; render(); }
+} catch {}
+if (cfg().url && cfg().token) pullData(); else openConfig();
+</script>
+</body>
+</html>
