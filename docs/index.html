@@ -9,6 +9,8 @@
 <title>CRUZE · HUD</title>
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
   :root {
     --bg: #0E1116; --card: #161B22; --card2: #1C232D; --border: #26303F;
@@ -20,19 +22,22 @@
   header { position: sticky; top: 0; z-index: 20; background: rgba(14,17,22,.92); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; }
   .brand { font-weight: 800; letter-spacing: .12em; font-size: 15px; display: flex; align-items: center; gap: 8px; }
   .brand span { color: var(--accent); }
+  .ver-tag { font-size: 10px; letter-spacing: 0; color: var(--muted); background: var(--card2); border: 1px solid var(--border); padding: 1px 6px; border-radius: 6px; font-weight: 600; }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); display: inline-block; }
   .dot.ok { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
   .dot.off { background: var(--warn); }
   .hdr-btns { display: flex; gap: 8px; }
   button { background: var(--card2); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; font-size: 13px; font-weight: 600; cursor: pointer; }
   button.primary { background: var(--accent); color: #0B0E12; border-color: var(--accent); }
+  button.danger { background: rgba(248,113,113,.15); color: var(--bad); border-color: rgba(248,113,113,.45); }
   button.ghost { background: transparent; }
+  button.sm { padding: 5px 9px; font-size: 12px; border-radius: 8px; }
   button:disabled { opacity: .5; }
-  main { max-width: 720px; margin: 0 auto; padding: 14px; }
+  main { max-width: 760px; margin: 0 auto; padding: 14px; }
   .tab { display: none; }
   .tab.active { display: block; }
   .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 14px; margin-bottom: 12px; }
-  .card h3 { margin: 0 0 10px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--accent); display: flex; justify-content: space-between; align-items: center; }
+  .card h3 { margin: 0 0 10px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--accent); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
   .kpi { background: var(--card2); border-radius: 12px; padding: 10px; text-align: center; }
@@ -41,6 +46,7 @@
   .odo-big { font-size: 30px; font-weight: 800; letter-spacing: .04em; }
   .muted { color: var(--muted); font-size: 12px; }
   .row { display: flex; gap: 8px; align-items: center; }
+  .row.wrap { flex-wrap: wrap; }
   .row.between { justify-content: space-between; }
   input, textarea, select { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 14px; font-family: inherit; }
   .item { background: var(--card2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 8px; }
@@ -51,21 +57,37 @@
   .lvl1 .bar > i { background: var(--warn); }
   .lvl2 .bar > i { background: var(--bad); }
   .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: rgba(255,165,0,.15); color: var(--accent); }
-  .note-box { margin-top: 6px; padding: 6px 8px; background: rgba(0,0,0,.28); border-radius: 8px; font-size: 12px; color: #CBD5E1; display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+  .note-box { margin-top: 6px; padding: 8px 10px; background: rgba(0,0,0,.28); border-radius: 8px; font-size: 12px; color: #CBD5E1; display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+  .chip { padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--card2); border: 1px solid var(--border); color: var(--muted); cursor: pointer; user-select: none; }
+  .chip.on { background: rgba(255,165,0,.16); border-color: var(--accent); color: var(--text); }
+  .chip.pick-on { background: rgba(74,222,128,.18); border-color: var(--ok); color: var(--ok); }
+  #camMapWrap { position: relative; height: 400px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); margin-top: 10px; background: #0B0E12; }
+  #camMap { width: 100%; height: 100%; z-index: 1; }
+  #camMap.dark-tiles .leaflet-tile-pane { filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(88%); }
+  .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: #161B22; color: #F0F4F8; border: 1px solid #26303F; }
+  .leaflet-popup-content { margin: 10px 12px; font-size: 12.5px; line-height: 1.45; }
+  .leaflet-popup-content a { color: #FFA500; text-decoration: none; font-weight: 600; }
+  .sc-pin { display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; font-size: 11px; font-weight: 800; box-shadow: 0 2px 6px rgba(0,0,0,.6); position: relative; }
+  .sc-pin.speed { background: #FFF; color: #0F172A; border: 3px solid #DC2626; }
+  .sc-pin.redlight { background: #1E293B; color: #FBBF24; border: 2.5px solid #F59E0B; font-size: 13px; }
+  .sc-pin.dummy { background: #E2E8F0; color: #475569; border: 3px solid #64748B; }
+  .sc-pin.user { background: #1E1B4B; color: #C4B5FD; border: 3px solid #8B5CF6; }
+  .sc-pin.place { background: #064E3B; color: #6EE7B7; border: 2.5px solid #10B981; font-size: 13px; }
+  .sc-dir { position: absolute; top: -7px; left: 50%; width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-bottom: 7px solid #FFA500; transform-origin: 0 20px; margin-left: -4px; }
   nav { position: fixed; bottom: 0; left: 0; right: 0; z-index: 20; background: rgba(14,17,22,.96); backdrop-filter: blur(12px); border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); }
   nav button { background: transparent; border: none; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; padding: 6px 4px; border-radius: 10px; }
   nav button.active { color: var(--accent); background: rgba(255,165,0,.1); }
   nav svg { width: 20px; height: 20px; fill: currentColor; }
   pre.log { background: #090C10; border: 1px solid var(--border); border-radius: 10px; padding: 10px; font-size: 11px; max-height: 360px; overflow: auto; white-space: pre-wrap; word-break: break-word; color: #A5F3FC; }
-  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.72); z-index: 50; display: none; align-items: center; justify-content: center; padding: 16px; }
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.72); z-index: 500; display: none; align-items: center; justify-content: center; padding: 16px; }
   .modal-bg.open { display: flex; }
   .modal { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px; width: 100%; max-width: 440px; }
-  .toast { position: fixed; bottom: 84px; left: 50%; transform: translateX(-50%); background: #1F2937; color: #fff; border: 1px solid var(--accent); padding: 10px 16px; border-radius: 12px; font-size: 13px; z-index: 60; display: none; max-width: 90vw; }
+  .toast { position: fixed; bottom: 84px; left: 50%; transform: translateX(-50%); background: #1F2937; color: #fff; border: 1px solid var(--accent); padding: 10px 16px; border-radius: 12px; font-size: 13px; z-index: 600; display: none; max-width: 90vw; }
 </style>
 </head>
 <body>
 <header>
-  <div class="brand"><i id="dot" class="dot"></i>CRUZE <span>· HUD</span></div>
+  <div class="brand"><i id="dot" class="dot"></i>CRUZE <span>· HUD</span><span class="ver-tag">v490.2</span></div>
   <div class="hdr-btns">
     <button id="btnSync" onclick="pullData()">↻ Обновить</button>
     <button onclick="openConfig()">⚙</button>
@@ -132,7 +154,7 @@
     <div class="card">
       <h3><span>Сборка и бэкап</span></h3>
       <div id="sysInfo" class="muted" style="margin-bottom:10px">—</div>
-      <div class="row" style="flex-wrap:wrap">
+      <div class="row wrap">
         <button onclick="downloadBackup()">⬇ Скачать бэкап настроек (JSON)</button>
         <button onclick="requestLog()">📡 Запросить свежий Teyes Log</button>
         <button onclick="loadLog()">📄 Загрузить лог</button>
@@ -144,8 +166,38 @@
     </div>
   </section>
 
-  <!-- 4. НАВИГАЦИЯ -->
+  <!-- 4. НАВИГАЦИЯ И КАРТА КАМЕР SPEEDCAM -->
   <section id="tab-nav" class="tab">
+    <div class="card">
+      <h3>
+        <span>Карта камер SpeedCam (OSM + личные)</span>
+        <span id="camMapStat" class="muted">—</span>
+      </h3>
+      <div class="row wrap" style="margin-bottom:8px">
+        <button id="btnLoadOsm" class="primary sm" onclick="loadOsmCams()">📡 Загрузить камеры OSM</button>
+        <button id="btnPickCam" class="sm" onclick="togglePickMode()">➕ Камера на карте</button>
+        <button class="sm" onclick="toggleMapTheme()">🌗 Тема карты</button>
+      </div>
+      <div class="row wrap" style="margin-bottom:8px">
+        <button class="sm ghost" onclick="flyToPreset('kyakhta')">Кяхта</button>
+        <button class="sm ghost" onclick="flyToPreset('a340')">Трасса А-340</button>
+        <button class="sm ghost" onclick="flyToPreset('uu')">Улан-Удэ</button>
+        <button class="sm ghost" onclick="flyToPreset('all')">Весь регион</button>
+      </div>
+      <div class="row wrap" id="camFilterRow">
+        <span class="chip on" data-f="speed" onclick="toggleCamFilter('speed', this)">📷 Скорость (<b id="cntSpeed">0</b>)</span>
+        <span class="chip on" data-f="redlight" onclick="toggleCamFilter('redlight', this)">🚦 Перекрёстки (<b id="cntRed">0</b>)</span>
+        <span class="chip on" data-f="dummy" onclick="toggleCamFilter('dummy', this)">🎭 Муляжи (<b id="cntDummy">0</b>)</span>
+        <span class="chip on" data-f="user" onclick="toggleCamFilter('user', this)">⭐ Мои камеры (<b id="cntUser">0</b>)</span>
+        <span class="chip on" data-f="places" onclick="toggleCamFilter('places', this)">📍 Места (<b id="cntPlaces">0</b>)</span>
+      </div>
+      <div id="pickHint" class="muted" style="display:none;margin-top:6px;color:var(--ok)">
+        👆 Коснитесь нужного участка дороги на карте, чтобы поставить личную камеру для магнитолы.
+      </div>
+      <div id="camMapWrap"><div id="camMap" class="dark-tiles"></div></div>
+      <div class="muted" id="camSummary" style="margin-top:8px">Нажмите «Загрузить камеры OSM», чтобы показать точки региона на карте.</div>
+    </div>
+
     <div class="card">
       <h3><span>Сохранённые точки 2ГИС (для голоса)</span></h3>
       <div class="row" style="margin-bottom:8px">
@@ -154,10 +206,6 @@
         <button class="primary" onclick="addNavPoint()">+</button>
       </div>
       <div id="navPointsList"></div>
-    </div>
-    <div class="card">
-      <h3><span>Личный слой камер SpeedCam</span></h3>
-      <div class="muted" id="camSummary">Синхронизируется с магнитолой через очередь.</div>
     </div>
   </section>
 </main>
@@ -213,26 +261,87 @@
   </div>
 </div>
 
+<!-- Модалка добавления личной камеры на карте -->
+<div id="camModal" class="modal-bg">
+  <div class="modal">
+    <h3 style="margin:0 0 10px;color:var(--accent)">Новая личная камера SpeedCam</h3>
+    <div id="camCoords" class="muted" style="margin-bottom:10px">—</div>
+    <div class="grid2" style="margin-bottom:8px">
+      <div>
+        <div class="muted" style="margin-bottom:3px">Тип камеры</div>
+        <select id="camType">
+          <option value="speed">📷 Скорость</option>
+          <option value="redlight">🚦 Светофор / перекрёсток</option>
+          <option value="mobile">📡 Мобильная засада</option>
+          <option value="post">👮 Пост ДПС</option>
+          <option value="dummy">🎭 Муляж</option>
+        </select>
+      </div>
+      <div>
+        <div class="muted" style="margin-bottom:3px">Лимит (км/ч)</div>
+        <select id="camLimit">
+          <option value="40">40 км/ч</option>
+          <option value="50">50 км/ч</option>
+          <option value="60" selected>60 км/ч</option>
+          <option value="70">70 км/ч</option>
+          <option value="80">80 км/ч</option>
+          <option value="90">90 км/ч</option>
+          <option value="110">110 км/ч</option>
+          <option value="0">Без лимита (светофор)</option>
+        </select>
+      </div>
+    </div>
+    <input id="camNote" placeholder="Комментарий (например: Кяхта, Ленина)" style="margin-bottom:12px">
+    <div class="row between">
+      <button onclick="closeCamModal()">Отмена</button>
+      <button class="primary" onclick="submitNewCam()">Отправить магнитоле</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast" class="toast"></div>
 
 <script>
 const LS_CFG = 'cruze_hud_cfg';
 const LS_DATA = 'cruze_hud_data';
+const LS_OSM = 'cruze_hud_osm_cams';
 let state = { snapshot: null, inbox: [] };
+
+// Состояние карты SpeedCam
+let camMap = null;
+let camLayer = null;
+let osmCams = [];
+let osmMeta = null;
+let camDark = true;
+let pickMode = false;
+let pickedLatLng = null;
+const camFilters = { speed: true, redlight: true, dummy: true, user: true, places: true };
 
 function cfg() {
   try { return JSON.parse(localStorage.getItem(LS_CFG) || '{}'); } catch { return {}; }
 }
+function assistUrl() {
+  const u = (cfg().url || '').trim().replace(/\/+$/, '');
+  if (!u) return '';
+  return u.includes('teyes-sync') ? u.replace('teyes-sync', 'teyes-assist') : u;
+}
 function toast(msg) {
   const el = document.getElementById('toast');
   el.textContent = msg; el.style.display = 'block';
-  clearTimeout(toast._t); toast._t = setTimeout(() => el.style.display = 'none', 3200);
+  clearTimeout(toast._t); toast._t = setTimeout(() => el.style.display = 'none', 3400);
 }
 function switchTab(id, btn) {
   document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
   document.getElementById('tab-' + id).classList.add('active');
   document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
+  if (id === 'nav') {
+    setTimeout(() => {
+      initCamMap();
+      if (camMap) camMap.invalidateSize();
+      renderCamMap();
+    }, 60);
+  }
 }
 function openConfig() {
   const c = cfg();
@@ -250,6 +359,7 @@ function saveConfig() {
 }
 function openNewItem() { document.getElementById('itemModal').classList.add('open'); }
 function closeNewItem() { document.getElementById('itemModal').classList.remove('open'); }
+function closeCamModal() { document.getElementById('camModal').classList.remove('open'); pickedLatLng = null; }
 
 async function api(action, method = 'GET', body = null, extra = '') {
   const c = cfg();
@@ -299,6 +409,7 @@ function render() {
   const pl = snap?.payload || {};
   const cl = pl.carlog || {};
   const car = pl.car || {};
+  const ib = state.inbox || [];
 
   document.getElementById('lastSeen').textContent = snap?.updated_at ? 'Снимок: ' + fmtDate(snap.updated_at) : 'Нет снимка';
 
@@ -326,22 +437,37 @@ function render() {
       `<b>${t.km ?? '—'} км</b> · ${mins} мин · ср. ${t.avg ?? '—'} км/ч · лайков: ${t.likes ?? 0}`;
   }
 
-  // Дневник напоминаний (активные + история выполненных)
-  const rems = pl.reminders || [];
-  const activeR = rems.filter(r => !r.doneAt || r.doneAt <= 0);
-  const doneR = rems.filter(r => r.doneAt && r.doneAt > 0);
+  // Дневник напоминаний (с учётом ещё не обработанных магнитолой команд в inbox)
+  const pendingDoneIds = new Set(ib.filter(x => x.type === 'rem_done').map(x => String(x.payload?.id || '')));
+  const pendingDelIds = new Set(ib.filter(x => x.type === 'rem_delete').map(x => String(x.payload?.id || '')));
+  const rems = (pl.reminders || []).filter(r => !pendingDelIds.has(String(r.id)));
+  const activeR = rems.filter(r => (!r.doneAt || r.doneAt <= 0) && !pendingDoneIds.has(String(r.id)));
+  const doneR = rems.filter(r => (r.doneAt && r.doneAt > 0) || pendingDoneIds.has(String(r.id)));
+
   let remHtml = activeR.length
-    ? activeR.map(r => `<div class="note-box"><div><div>📌 <b>${esc(r.text)}</b></div><div class="muted">Создано: ${fmtDate(r.createdAt)}</div></div><button class="primary" onclick="markRemDone('${esc(r.id)}','${esc(r.text)}')">✓ Готово</button></div>`).join('')
+    ? activeR.map(r => `<div class="note-box">
+        <div><div>📌 <b>${esc(r.text)}</b></div><div class="muted">Создано: ${fmtDate(r.createdAt)}</div></div>
+        <div class="row" style="gap:4px">
+          <button class="primary sm" onclick="markRemDone('${esc(r.id)}','${esc(r.text)}')">✓ Готово</button>
+          <button class="ghost sm" onclick="delRem('${esc(r.id)}')">✕</button>
+        </div>
+      </div>`).join('')
     : '<div class="muted">Активных напоминаний нет</div>';
   if (doneR.length) {
     remHtml += `<details style="margin-top:8px"><summary class="muted" style="cursor:pointer">История выполненных (${doneR.length})</summary>` +
-      doneR.slice(0, 20).map(r => `<div class="note-box" style="opacity:.65"><div><span style="text-decoration:line-through">✓ ${esc(r.text)}</span><div class="muted">${fmtDate(r.createdAt)} → ${fmtDate(r.doneAt)}</div></div></div>`).join('') +
+      doneR.slice(0, 20).map(r => {
+        const isWait = pendingDoneIds.has(String(r.id)) && (!r.doneAt || r.doneAt <= 0);
+        return `<div class="note-box" style="opacity:.65">
+          <div><span style="text-decoration:line-through">✓ ${esc(r.text)}</span>
+          <div class="muted">${isWait ? '⏳ ждёт синхронизации с магнитолой' : `${fmtDate(r.createdAt)} → ${fmtDate(r.doneAt)}`}</div></div>
+          <button class="ghost sm" onclick="delRem('${esc(r.id)}')">✕</button>
+        </div>`;
+      }).join('') +
       '</details>';
   }
   document.getElementById('remList').innerHTML = remHtml;
 
   // Очередь
-  const ib = state.inbox || [];
   document.getElementById('inboxCard').style.display = ib.length ? 'block' : 'none';
   document.getElementById('inboxCnt').textContent = ib.length;
   document.getElementById('inboxList').innerHTML = ib.map(x => `• ${x.type} (${fmtDate(x.created_at)})`).join('<br>');
@@ -353,6 +479,7 @@ function render() {
 
   renderCarLog();
   renderNav(pl.nav || {});
+  renderCamMap();
 }
 
 function renderVoltChart(hist) {
@@ -395,9 +522,192 @@ function renderNav(nav) {
   box.innerHTML = pts.length
     ? pts.map((p, i) => `<div class="note-box"><span><b>${esc(p.name)}</b> · ${esc(p.query)}</span><button class="ghost" onclick="delNavPoint(${i})">✕</button></div>`).join('')
     : '<div class="muted">Точек пока нет</div>';
-  const cams = nav.cameras || [];
-  document.getElementById('camSummary').textContent = `Личных камер в слое: ${cams.length}`;
 }
+
+// ───────── Карта камер SpeedCam (Leaflet + OSM) ─────────
+
+function initCamMap() {
+  if (camMap || typeof L === 'undefined') return;
+  camMap = L.map('camMap', { zoomControl: true }).setView([50.3514, 106.4508], 13);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 18,
+    attribution: '© OSM'
+  }).addTo(camMap);
+  camLayer = L.layerGroup().addTo(camMap);
+  camMap.on('click', (e) => {
+    if (!pickMode) return;
+    pickedLatLng = e.latlng;
+    document.getElementById('camCoords').textContent = `Координаты: ${e.latlng.lat.toFixed(5)}, ${e.latlng.lng.toFixed(5)}`;
+    document.getElementById('camNote').value = '';
+    document.getElementById('camModal').classList.add('open');
+  });
+}
+
+function toggleMapTheme() {
+  camDark = !camDark;
+  document.getElementById('camMap').classList.toggle('dark-tiles', camDark);
+}
+
+function togglePickMode() {
+  pickMode = !pickMode;
+  const btn = document.getElementById('btnPickCam');
+  btn.classList.toggle('pick-on', pickMode);
+  btn.textContent = pickMode ? '✕ Отменить выбор' : '➕ Камера на карте';
+  document.getElementById('pickHint').style.display = pickMode ? 'block' : 'none';
+}
+
+function toggleCamFilter(key, el) {
+  camFilters[key] = !camFilters[key];
+  el.classList.toggle('on', camFilters[key]);
+  renderCamMap();
+}
+
+function flyToPreset(p) {
+  initCamMap();
+  if (!camMap) return;
+  if (p === 'kyakhta') camMap.setView([50.3514, 106.4508], 14);
+  else if (p === 'a340') camMap.fitBounds([[50.32, 106.35], [51.85, 107.65]]);
+  else if (p === 'uu') camMap.setView([51.834, 107.584], 12);
+  else camMap.fitBounds([[49.8, 102.0], [54.0, 114.5]]);
+}
+
+function makePinIcon(cls, label, dirType, dirDeg) {
+  const arrow = dirType === 1 ? `<i class="sc-dir" style="transform:rotate(${dirDeg}deg)"></i>` : '';
+  return L.divIcon({
+    className: '',
+    html: `<div class="sc-pin ${cls}">${arrow}${label}</div>`,
+    iconSize: [26, 26],
+    iconAnchor: [13, 13],
+    popupAnchor: [0, -14]
+  });
+}
+
+function renderCamMap() {
+  const pl = state.snapshot?.payload || {};
+  const sc = pl.speedcam || {};
+  const ib = state.inbox || [];
+  const delIds = new Set(ib.filter(x => x.type === 'speedcam_delete').map(x => String(x.payload?.id || '')));
+  const userCams = (sc.userCams || []).filter(c => !delIds.has(String(c.id)));
+  const pendingAdds = ib.filter(x => x.type === 'speedcam_add').map((x, idx) => ({
+    id: 'pend_' + idx,
+    lat: Number(x.payload?.lat),
+    lon: Number(x.payload?.lon),
+    limit: Number(x.payload?.limit ?? 60),
+    type: String(x.payload?.type || 'speed'),
+    dirType: Number(x.payload?.dirType ?? 0),
+    dirDeg: Number(x.payload?.dirDeg ?? 0),
+    note: String(x.payload?.note || '') + ' (⏳ в очереди)',
+    pending: true
+  })).filter(c => Number.isFinite(c.lat) && Number.isFinite(c.lon));
+  const allUserCams = [...userCams, ...pendingAdds];
+  const geoPlaces = pl.geoPlaces || [];
+
+  const nSpeed = osmCams.filter(c => c.type === 'speed').length;
+  const nRed = osmCams.filter(c => c.type === 'redlight').length;
+  const nDummy = osmCams.filter(c => c.type === 'dummy').length;
+  document.getElementById('cntSpeed').textContent = nSpeed;
+  document.getElementById('cntRed').textContent = nRed;
+  document.getElementById('cntDummy').textContent = nDummy;
+  document.getElementById('cntUser').textContent = allUserCams.length;
+  document.getElementById('cntPlaces').textContent = geoPlaces.length;
+
+  const statParts = [];
+  if (osmCams.length) statParts.push(`OSM: ${osmCams.length}`);
+  if (sc.baseCount) statParts.push(`На ГУ: ${sc.baseCount}`);
+  if (allUserCams.length) statParts.push(`Личных: ${allUserCams.length}`);
+  document.getElementById('camMapStat').textContent = statParts.join(' · ') || '—';
+
+  const summary = [];
+  if (osmMeta?.at) summary.push(`OSM загружено: ${osmCams.length} (${fmtDate(osmMeta.at)})`);
+  if (sc.dbSource) summary.push(`База в магнитоле: ${sc.baseCount || 0} (${sc.dbSource})`);
+  document.getElementById('camSummary').textContent = summary.join(' · ') || 'Нажмите «Загрузить камеры OSM», чтобы показать камеры региона на карте.';
+
+  if (!camMap || !camLayer) return;
+  camLayer.clearLayers();
+
+  for (const c of osmCams) {
+    const t = c.type || 'speed';
+    if (!camFilters[t]) continue;
+    const lbl = t === 'redlight' ? '🚦' : (c.speed > 0 ? String(c.speed) : '📷');
+    const title = t === 'redlight' ? 'Светофор / перекрёсток' : (t === 'dummy' ? 'Муляж камеры' : 'Камера скорости');
+    const limStr = c.speed > 0 ? `<br>Ограничение: <b>${c.speed} км/ч</b>` : '';
+    const dirStr = c.dirType === 1 ? `<br>Направление луча: <b>${c.dirDeg}°</b>` : '<br>Направление: все стороны';
+    const dgis = `https://2gis.ru/geo/${c.lon.toFixed(6)},${c.lat.toFixed(6)}`;
+    L.marker([c.lat, c.lon], { icon: makePinIcon(t, lbl, c.dirType, c.dirDeg) })
+      .bindPopup(`<b>${title}</b> (OSM)${limStr}${dirStr}<br><span class="muted">${c.lat.toFixed(5)}, ${c.lon.toFixed(5)}</span><br><a href="${dgis}" target="_blank">Открыть в 2ГИС →</a>`)
+      .addTo(camLayer);
+  }
+
+  if (camFilters.user) {
+    for (const c of allUserCams) {
+      const lbl = c.type === 'redlight' ? '🚦' : (c.limit > 0 ? String(c.limit) : '★');
+      const dgis = `https://2gis.ru/geo/${Number(c.lon).toFixed(6)},${Number(c.lat).toFixed(6)}`;
+      const delBtn = c.pending ? '' : `<br><button class="danger sm" style="margin-top:6px" onclick="deleteUserCamPwa('${esc(c.id)}')">🗑 Удалить с магнитолы</button>`;
+      L.marker([c.lat, c.lon], { icon: makePinIcon('user', lbl, c.dirType, c.dirDeg) })
+        .bindPopup(`<b>⭐ Личная камера</b> (${esc(c.type)})<br>Лимит: <b>${c.limit > 0 ? c.limit + ' км/ч' : 'без лимита'}</b>${c.note ? '<br>' + esc(c.note) : ''}<br><a href="${dgis}" target="_blank">Открыть в 2ГИС →</a>${delBtn}`)
+        .addTo(camLayer);
+    }
+  }
+
+  if (camFilters.places) {
+    const kindIcon = { home: '🏠', work: '💼', gas: '⛽', shop: '🛒', garage: '🔧' };
+    for (const p of geoPlaces) {
+      if (!Number.isFinite(p.lat) || !Number.isFinite(p.lon)) continue;
+      L.marker([p.lat, p.lon], { icon: makePinIcon('place', kindIcon[p.kind] || '📍', 0, 0) })
+        .bindPopup(`<b>${kindIcon[p.kind] || '📍'} ${esc(p.name)}</b><br><span class="muted">Геозона (${esc(p.kind)})</span>`)
+        .addTo(camLayer);
+    }
+  }
+}
+
+async function loadOsmCams() {
+  const c = cfg();
+  const url = assistUrl();
+  if (!url || !c.token) { openConfig(); return; }
+  const btn = document.getElementById('btnLoadOsm');
+  btn.disabled = true;
+  btn.textContent = '⏳ Загрузка OSM…';
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-teyes-token': c.token },
+      body: JSON.stringify({ speedcam_osm: true })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok || !Array.isArray(data.cams)) {
+      throw new Error(data.error || `HTTP ${res.status}`);
+    }
+    osmCams = data.cams;
+    osmMeta = { at: Date.now(), mirror: data.mirror || '', by_type: data.by_type || null };
+    localStorage.setItem(LS_OSM, JSON.stringify({ meta: osmMeta, cams: osmCams }));
+    initCamMap();
+    renderCamMap();
+    toast(`Загружено камер OSM: ${osmCams.length}`);
+  } catch (e) {
+    toast('Ошибка OSM: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '📡 Загрузить камеры OSM';
+  }
+}
+
+function submitNewCam() {
+  if (!pickedLatLng) return;
+  const type = document.getElementById('camType').value;
+  const limit = parseInt(document.getElementById('camLimit').value, 10) || 0;
+  const note = document.getElementById('camNote').value.trim();
+  const payload = { lat: Number(pickedLatLng.lat.toFixed(6)), lon: Number(pickedLatLng.lng.toFixed(6)), limit, type, dirType: 0, dirDeg: 0, note };
+  closeCamModal();
+  if (pickMode) togglePickMode();
+  enqueue('speedcam_add', payload, 'Личная камера отправлена магнитоле');
+}
+
+function deleteUserCamPwa(id) {
+  if (!confirm('Удалить эту личную камеру с магнитолы?')) return;
+  enqueue('speedcam_delete', { id }, 'Команда удаления камеры отправлена');
+}
+
+// ───────── Остальные команды PWA ─────────
 
 function promptOdo() {
   const cur = state.snapshot?.payload?.carlog?.odo?.km || '';
@@ -433,6 +743,9 @@ function sendReminder() {
 }
 function markRemDone(id, text) {
   enqueue('rem_done', { id }, `✓ «${text}» отмечено выполненным`);
+}
+function delRem(id) {
+  enqueue('rem_delete', { id }, 'Напоминание удалено');
 }
 
 function addNavPoint() {
@@ -479,7 +792,13 @@ function copyTxt(t) { navigator.clipboard?.writeText(t); toast('Скопиров
 function esc(s) { return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
 
 // Инициализация
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').then(r => r.update()).catch(() => {});
+}
+try {
+  const savedOsm = JSON.parse(localStorage.getItem(LS_OSM) || 'null');
+  if (savedOsm && Array.isArray(savedOsm.cams)) { osmCams = savedOsm.cams; osmMeta = savedOsm.meta || null; }
+} catch {}
 try {
   const cached = JSON.parse(localStorage.getItem(LS_DATA) || 'null');
   if (cached) { state = cached; render(); }
