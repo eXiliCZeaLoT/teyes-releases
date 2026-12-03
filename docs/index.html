@@ -71,6 +71,8 @@
   .sc-pin.speed { background: #FFF; color: #0F172A; border: 3px solid #DC2626; }
   .sc-pin.redlight { background: #1E293B; color: #FBBF24; border: 2.5px solid #F59E0B; font-size: 13px; }
   .sc-pin.dummy { background: #E2E8F0; color: #475569; border: 3px solid #64748B; }
+  .sc-pin.mobile { background: #451A03; color: #FDE047; border: 2.5px solid #F97316; font-size: 13px; }
+  .sc-pin.post { background: #1E3A8A; color: #FFF; border: 2.5px solid #3B82F6; font-size: 10px; }
   .sc-pin.user { background: #1E1B4B; color: #C4B5FD; border: 3px solid #8B5CF6; }
   .sc-pin.place { background: #064E3B; color: #6EE7B7; border: 2.5px solid #10B981; font-size: 13px; }
   .sc-dir { position: absolute; top: -7px; left: 50%; width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-bottom: 7px solid #FFA500; transform-origin: 0 20px; margin-left: -4px; }
@@ -87,7 +89,7 @@
 </head>
 <body>
 <header>
-  <div class="brand"><i id="dot" class="dot"></i>CRUZE <span>· HUD</span><span class="ver-tag">v490.2</span></div>
+  <div class="brand"><i id="dot" class="dot"></i>CRUZE <span>· HUD</span><span class="ver-tag">v492</span></div>
   <div class="hdr-btns">
     <button id="btnSync" onclick="pullData()">↻ Обновить</button>
     <button onclick="openConfig()">⚙</button>
@@ -170,13 +172,14 @@
   <section id="tab-nav" class="tab">
     <div class="card">
       <h3>
-        <span>Карта камер SpeedCam (OSM + личные)</span>
+        <span>Карта камер SpeedCam (GitHub / OSM + личные)</span>
         <span id="camMapStat" class="muted">—</span>
       </h3>
       <div class="row wrap" style="margin-bottom:8px">
-        <button id="btnLoadOsm" class="primary sm" onclick="loadOsmCams()">📡 Загрузить камеры OSM</button>
-        <button id="btnPickCam" class="sm" onclick="togglePickMode()">➕ Камера на карте</button>
-        <button class="sm" onclick="toggleMapTheme()">🌗 Тема карты</button>
+        <button id="btnLoadGh" class="primary sm" onclick="loadGitHubCams()">⬇ База speedcam.txt</button>
+        <button id="btnLoadOsm" class="sm" onclick="loadOsmCams()">📡 OSM</button>
+        <button id="btnPickCam" class="sm" onclick="togglePickMode()">➕ Камера</button>
+        <button id="btnMapLayer" class="sm" onclick="cycleMapLayer()">🛰 Спутник</button>
       </div>
       <div class="row wrap" style="margin-bottom:8px">
         <button class="sm ghost" onclick="flyToPreset('kyakhta')">Кяхта</button>
@@ -187,15 +190,17 @@
       <div class="row wrap" id="camFilterRow">
         <span class="chip on" data-f="speed" onclick="toggleCamFilter('speed', this)">📷 Скорость (<b id="cntSpeed">0</b>)</span>
         <span class="chip on" data-f="redlight" onclick="toggleCamFilter('redlight', this)">🚦 Перекрёстки (<b id="cntRed">0</b>)</span>
+        <span class="chip on" data-f="mobile" onclick="toggleCamFilter('mobile', this)">📡 Засады (<b id="cntMob">0</b>)</span>
+        <span class="chip on" data-f="post" onclick="toggleCamFilter('post', this)">👮 Посты (<b id="cntPost">0</b>)</span>
         <span class="chip on" data-f="dummy" onclick="toggleCamFilter('dummy', this)">🎭 Муляжи (<b id="cntDummy">0</b>)</span>
-        <span class="chip on" data-f="user" onclick="toggleCamFilter('user', this)">⭐ Мои камеры (<b id="cntUser">0</b>)</span>
+        <span class="chip on" data-f="user" onclick="toggleCamFilter('user', this)">⭐ Мои (<b id="cntUser">0</b>)</span>
         <span class="chip on" data-f="places" onclick="toggleCamFilter('places', this)">📍 Места (<b id="cntPlaces">0</b>)</span>
       </div>
       <div id="pickHint" class="muted" style="display:none;margin-top:6px;color:var(--ok)">
         👆 Коснитесь нужного участка дороги на карте, чтобы поставить личную камеру для магнитолы.
       </div>
-      <div id="camMapWrap"><div id="camMap" class="dark-tiles"></div></div>
-      <div class="muted" id="camSummary" style="margin-top:8px">Нажмите «Загрузить камеры OSM», чтобы показать точки региона на карте.</div>
+      <div id="camMapWrap"><div id="camMap"></div></div>
+      <div class="muted" id="camSummary" style="margin-top:8px">Положите speedcam.txt в docs/speedcam.txt (teyes-releases) и нажмите «⬇ База speedcam.txt».</div>
     </div>
 
     <div class="card">
@@ -310,12 +315,14 @@ let state = { snapshot: null, inbox: [] };
 // Состояние карты SpeedCam
 let camMap = null;
 let camLayer = null;
+let baseTileLayer = null;
+let labelTileLayer = null;
+let mapLayerMode = 'sat'; // sat | dark | light
 let osmCams = [];
 let osmMeta = null;
-let camDark = true;
 let pickMode = false;
 let pickedLatLng = null;
-const camFilters = { speed: true, redlight: true, dummy: true, user: true, places: true };
+const camFilters = { speed: true, redlight: true, mobile: true, post: true, dummy: true, user: true, places: true };
 
 function cfg() {
   try { return JSON.parse(localStorage.getItem(LS_CFG) || '{}'); } catch { return {}; }
@@ -526,13 +533,34 @@ function renderNav(nav) {
 
 // ───────── Карта камер SpeedCam (Leaflet + OSM) ─────────
 
+function applyMapLayer() {
+  if (!camMap) return;
+  if (baseTileLayer) { camMap.removeLayer(baseTileLayer); baseTileLayer = null; }
+  if (labelTileLayer) { camMap.removeLayer(labelTileLayer); labelTileLayer = null; }
+  const el = document.getElementById('camMap');
+  const btn = document.getElementById('btnMapLayer');
+  if (mapLayerMode === 'sat') {
+    el.classList.remove('dark-tiles');
+    baseTileLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 18, attribution: '© Esri'
+    }).addTo(camMap);
+    labelTileLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 18, opacity: 0.85
+    }).addTo(camMap);
+    if (btn) btn.textContent = '🛰 Спутник';
+  } else {
+    el.classList.toggle('dark-tiles', mapLayerMode === 'dark');
+    baseTileLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 18, attribution: '© OSM'
+    }).addTo(camMap);
+    if (btn) btn.textContent = mapLayerMode === 'dark' ? '🌙 Схема' : '☀ Схема';
+  }
+}
+
 function initCamMap() {
   if (camMap || typeof L === 'undefined') return;
   camMap = L.map('camMap', { zoomControl: true }).setView([50.3514, 106.4508], 13);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 18,
-    attribution: '© OSM'
-  }).addTo(camMap);
+  applyMapLayer();
   camLayer = L.layerGroup().addTo(camMap);
   camMap.on('click', (e) => {
     if (!pickMode) return;
@@ -541,11 +569,14 @@ function initCamMap() {
     document.getElementById('camNote').value = '';
     document.getElementById('camModal').classList.add('open');
   });
+  camMap.on('moveend', () => {
+    if (osmCams.length > 500) renderCamMap();
+  });
 }
 
-function toggleMapTheme() {
-  camDark = !camDark;
-  document.getElementById('camMap').classList.toggle('dark-tiles', camDark);
+function cycleMapLayer() {
+  mapLayerMode = mapLayerMode === 'sat' ? 'dark' : (mapLayerMode === 'dark' ? 'light' : 'sat');
+  applyMapLayer();
 }
 
 function togglePickMode() {
@@ -604,37 +635,48 @@ function renderCamMap() {
 
   const nSpeed = osmCams.filter(c => c.type === 'speed').length;
   const nRed = osmCams.filter(c => c.type === 'redlight').length;
+  const nMob = osmCams.filter(c => c.type === 'mobile').length;
+  const nPost = osmCams.filter(c => c.type === 'post').length;
   const nDummy = osmCams.filter(c => c.type === 'dummy').length;
   document.getElementById('cntSpeed').textContent = nSpeed;
   document.getElementById('cntRed').textContent = nRed;
+  document.getElementById('cntMob').textContent = nMob;
+  document.getElementById('cntPost').textContent = nPost;
   document.getElementById('cntDummy').textContent = nDummy;
   document.getElementById('cntUser').textContent = allUserCams.length;
   document.getElementById('cntPlaces').textContent = geoPlaces.length;
 
+  const srcTag = osmMeta?.source || 'База';
   const statParts = [];
-  if (osmCams.length) statParts.push(`OSM: ${osmCams.length}`);
+  if (osmCams.length) statParts.push(`${srcTag}: ${osmCams.length}`);
   if (sc.baseCount) statParts.push(`На ГУ: ${sc.baseCount}`);
   if (allUserCams.length) statParts.push(`Личных: ${allUserCams.length}`);
   document.getElementById('camMapStat').textContent = statParts.join(' · ') || '—';
 
   const summary = [];
-  if (osmMeta?.at) summary.push(`OSM загружено: ${osmCams.length} (${fmtDate(osmMeta.at)})`);
-  if (sc.dbSource) summary.push(`База в магнитоле: ${sc.baseCount || 0} (${sc.dbSource})`);
-  document.getElementById('camSummary').textContent = summary.join(' · ') || 'Нажмите «Загрузить камеры OSM», чтобы показать камеры региона на карте.';
+  if (osmMeta?.at) summary.push(`${srcTag}: ${osmCams.length} (${fmtDate(osmMeta.at)})`);
+  if (sc.dbSource) summary.push(`На ГУ: ${sc.baseCount || 0} (${sc.dbSource})`);
+  document.getElementById('camSummary').textContent = summary.join(' · ') || 'Положите speedcam.txt в docs/speedcam.txt (teyes-releases) и нажмите «⬇ База speedcam.txt».';
 
   if (!camMap || !camLayer) return;
   camLayer.clearLayers();
 
+  const bounds = camMap.getBounds().pad(0.25);
+  let drawn = 0;
   for (const c of osmCams) {
     const t = c.type || 'speed';
     if (!camFilters[t]) continue;
-    const lbl = t === 'redlight' ? '🚦' : (c.speed > 0 ? String(c.speed) : '📷');
-    const title = t === 'redlight' ? 'Светофор / перекрёсток' : (t === 'dummy' ? 'Муляж камеры' : 'Камера скорости');
+    // Если база огромная (вся РФ), рисуем только камеры в видимой области карты + лимит 600 маркеров
+    if (osmCams.length > 500 && !bounds.contains([c.lat, c.lon])) continue;
+    if (drawn >= 600) break;
+    drawn++;
+    const lbl = t === 'redlight' ? '🚦' : (t === 'mobile' ? '📡' : (t === 'post' ? 'ДПС' : (c.speed > 0 ? String(c.speed) : '📷')));
+    const title = t === 'redlight' ? 'Светофор / перекрёсток' : (t === 'mobile' ? 'Мобильная засада' : (t === 'post' ? 'Пост ДПС' : (t === 'dummy' ? 'Муляж камеры' : 'Камера скорости')));
     const limStr = c.speed > 0 ? `<br>Ограничение: <b>${c.speed} км/ч</b>` : '';
-    const dirStr = c.dirType === 1 ? `<br>Направление луча: <b>${c.dirDeg}°</b>` : '<br>Направление: все стороны';
+    const dirStr = c.dirType === 1 ? `<br>Направление луча: <b>${c.dirDeg}°</b>` : (c.dirType === 2 ? `<br>В обе стороны: <b>${c.dirDeg}°</b>` : '<br>Направление: все стороны');
     const dgis = `https://2gis.ru/geo/${c.lon.toFixed(6)},${c.lat.toFixed(6)}`;
     L.marker([c.lat, c.lon], { icon: makePinIcon(t, lbl, c.dirType, c.dirDeg) })
-      .bindPopup(`<b>${title}</b> (OSM)${limStr}${dirStr}<br><span class="muted">${c.lat.toFixed(5)}, ${c.lon.toFixed(5)}</span><br><a href="${dgis}" target="_blank">Открыть в 2ГИС →</a>`)
+      .bindPopup(`<b>${title}</b> (${esc(srcTag)})${limStr}${dirStr}<br><span class="muted">${c.lat.toFixed(5)}, ${c.lon.toFixed(5)}</span><br><a href="${dgis}" target="_blank">Открыть в 2ГИС →</a>`)
       .addTo(camLayer);
   }
 
@@ -660,6 +702,63 @@ function renderCamMap() {
   }
 }
 
+function parseSpeedCamTxt(text) {
+  const out = [];
+  const lines = text.split(/\r?\n/);
+  for (const raw of lines) {
+    const s = raw.trim();
+    if (!s || s.startsWith('#') || s.startsWith(';') || /^idx/i.test(s) || /^x[,;]/i.test(s)) continue;
+    const p = s.split(/[,;]/);
+    if (p.length < 4) continue;
+    const off = (p.length >= 6 && !p[0].includes('.') && p[1].includes('.') && p[2].includes('.')) ? 1 : 0;
+    const a = parseFloat((p[off] || '').trim());
+    const b = parseFloat((p[off + 1] || '').trim());
+    if (!Number.isFinite(a) || !Number.isFinite(b)) continue;
+    let lat, lon;
+    if (b >= -85 && b <= 85 && Math.abs(a) > 85) { lon = a; lat = b; }
+    else if (a >= 40 && a <= 78 && b > 82) { lat = a; lon = b; }
+    else { lon = a; lat = b; }
+    if (lat < -85 || lat > 85 || lon < -180 || lon > 180 || (Math.abs(lat) < 1 && Math.abs(lon) < 1)) continue;
+    const tr = parseInt((p[off + 2] || '1').trim(), 10) || 1;
+    const type = (tr === 2 || tr === 3 || tr === 194) ? 'redlight'
+      : (tr === 4 || tr === 193) ? 'mobile'
+      : (tr === 5 || tr === 195) ? 'post'
+      : (tr === 6 || tr === 196) ? 'dummy' : 'speed';
+    const speed = Math.min(150, Math.max(0, parseInt((p[off + 3] || '60').trim(), 10) || 0));
+    const dirType = Math.min(2, Math.max(0, parseInt((p[off + 4] || '0').trim(), 10) || 0));
+    const dirDeg = (((parseInt((p[off + 5] || '0').trim(), 10) || 0) % 360) + 360) % 360;
+    out.push({ lat: Math.round(lat * 1e6) / 1e6, lon: Math.round(lon * 1e6) / 1e6, speed, type, dirType, dirDeg });
+  }
+  return out;
+}
+
+async function loadGitHubCams() {
+  const btn = document.getElementById('btnLoadGh');
+  btn.disabled = true;
+  btn.textContent = '⏳ Читаю speedcam.txt…';
+  try {
+    const res = await fetch(`./speedcam.txt?t=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) {
+      if (res.status === 404) throw new Error('Файл docs/speedcam.txt ещё не загружен в репозиторий teyes-releases');
+      throw new Error(`HTTP ${res.status}`);
+    }
+    const txt = await res.text();
+    const cams = parseSpeedCamTxt(txt);
+    if (!cams.length) throw new Error('В speedcam.txt не найдено камер (нужен формат iGO / Navitel)');
+    osmCams = cams;
+    osmMeta = { at: Date.now(), source: 'GitHub' };
+    try { localStorage.setItem(LS_OSM, JSON.stringify({ meta: osmMeta, cams: cams.length <= 5000 ? cams : cams.slice(0, 5000) })); } catch {}
+    initCamMap();
+    renderCamMap();
+    toast(`Загружено из speedcam.txt: ${cams.length} камер`);
+  } catch (e) {
+    toast('Ошибка: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '⬇ База speedcam.txt';
+  }
+}
+
 async function loadOsmCams() {
   const c = cfg();
   const url = assistUrl();
@@ -678,7 +777,7 @@ async function loadOsmCams() {
       throw new Error(data.error || `HTTP ${res.status}`);
     }
     osmCams = data.cams;
-    osmMeta = { at: Date.now(), mirror: data.mirror || '', by_type: data.by_type || null };
+    osmMeta = { at: Date.now(), source: 'OSM', mirror: data.mirror || '', by_type: data.by_type || null };
     localStorage.setItem(LS_OSM, JSON.stringify({ meta: osmMeta, cams: osmCams }));
     initCamMap();
     renderCamMap();
@@ -687,7 +786,7 @@ async function loadOsmCams() {
     toast('Ошибка OSM: ' + e.message);
   } finally {
     btn.disabled = false;
-    btn.textContent = '📡 Загрузить камеры OSM';
+    btn.textContent = '📡 OSM';
   }
 }
 
