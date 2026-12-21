@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org https://server.arcgisonline.com; base-uri 'none'; form-action 'none'">
+<title>Мои места</title>
+<link rel="stylesheet" href="leaflet.css">
+<link rel="stylesheet" href="map.css">
+</head>
+<body>
+<main>
+  <div id="map"></div>
+  <button id="close" aria-label="Закрыть карту"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H3m8-8-8 8 8 8"/></svg>Назад</button>
+  <div id="layers" role="group" aria-label="Подложка карты">
+    <button id="scheme" aria-pressed="true">Схема</button>
+    <button id="layer" aria-pressed="false">Спутник</button>
+  </div>
+  <button id="recenter" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/></svg>К метке</button>
+  <div id="warning" role="status" hidden></div>
+</main>
+<aside>
+  <header>Мои места <small id="mode"></small></header>
+  <div class="picker">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+    <select id="place" aria-label="Выбрать место"><option value="">＋ Новое место</option></select>
+  </div>
+  <div id="fields">
+    <select id="kind" aria-label="Тип места">
+      <option value="work">Работа</option><option value="home">Дом</option>
+      <option value="shop">Магазин</option><option value="gas">Заправка</option>
+      <option value="garage">Гараж</option><option value="other">Другое</option>
+    </select>
+    <input id="name" aria-label="Название" placeholder="Название" maxlength="80" autocomplete="off">
+  </div>
+  <label id="radiusTitle" for="radius">Радиус приезда</label>
+  <div id="range">
+    <button id="less" aria-label="Уменьшить на 5 метров">−</button>
+    <strong id="meters"></strong>
+    <button id="more" aria-label="Увеличить на 5 метров">+</button>
+  </div>
+  <div id="scale">
+    <input id="radius" type="range" min="35" max="300" step="5">
+    <div><span>35 м</span><span>300 м</span></div>
+  </div>
+  <div id="changes" hidden>
+    <div>Было <b id="prior"></b></div>
+    <div>Смещение метки <b id="offset"></b></div>
+  </div>
+  <div id="hint" role="status"></div>
+  <div id="controls">
+    <button id="reset" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h10a6 6 0 0 1 0 12h-4M9 4 4 9l5 5"/></svg>Сбросить правки</button>
+    <button class="primary" id="save" disabled>Сохранить</button>
+  </div>
+</aside>
+<div id="overlay" hidden>
+  <section role="dialog" aria-modal="true" aria-labelledby="question">
+    <h2 id="question"></h2><p id="summary"></p>
+    <div id="actions"><button id="cancel">Отмена</button><button class="primary" id="confirm">Подтвердить</button></div>
+  </section>
+</div>
+<script src="leaflet.js"></script>
+<script src="map.js"></script>
+</body>
+</html>
